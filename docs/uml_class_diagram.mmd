@@ -1,0 +1,89 @@
+classDiagram
+    direction LR
+
+    class OrderService {
+        -OrderValidator _validator
+        -dict~str, DiscountStrategy~ _discounts
+        -dict~str, PaymentProcessor~ _payments
+        -OrderRepository _repository
+        -Notifier _notifier
+        +calculate_total(order) Decimal
+        +process_order(order, payment_method) PaymentResult
+    }
+
+    class OrderValidator {
+        <<interface>>
+        +validate(order)
+    }
+    class NonEmptyOrderValidator
+
+    class DiscountStrategy {
+        <<interface>>
+        +contract_type str
+        +rate() Decimal
+        +apply(subtotal) Decimal
+    }
+    class NoDiscount
+    class VipContractDiscount
+    class StandardContractDiscount
+    class CorporateContractDiscount
+
+    class PaymentProcessor {
+        <<interface>>
+        +method str
+        +pay(order, amount) PaymentResult
+    }
+    class CreditCardPaymentProcessor
+    class CryptoPaymentProcessor
+    class PayPalPaymentProcessor
+
+    class OrderRepository {
+        <<interface>>
+        +save(order, total)
+        +get_total(order_id) Decimal
+    }
+    class MySQLOrderRepository
+    class InMemoryOrderRepository
+
+    class Notifier {
+        <<interface>>
+        +notify(order, message)
+    }
+    class EmailNotifier
+    class SmsNotifier
+
+    class RestockOrder {
+        +id str
+        +supplier str
+        +contract_type str
+        +items list~OrderItem~
+        +manager_email str
+        +manager_phone str
+        +subtotal Decimal
+    }
+    class OrderItem {
+        +sku str
+        +name str
+        +price Decimal
+    }
+
+    OrderService ..> OrderValidator : depends on
+    OrderService ..> DiscountStrategy : depends on
+    OrderService ..> PaymentProcessor : depends on
+    OrderService ..> OrderRepository : depends on
+    OrderService ..> Notifier : depends on
+    OrderService ..> RestockOrder : uses
+
+    OrderValidator <|.. NonEmptyOrderValidator
+    DiscountStrategy <|.. NoDiscount
+    DiscountStrategy <|.. VipContractDiscount
+    DiscountStrategy <|.. StandardContractDiscount
+    DiscountStrategy <|.. CorporateContractDiscount
+    PaymentProcessor <|.. CreditCardPaymentProcessor
+    PaymentProcessor <|.. CryptoPaymentProcessor
+    PaymentProcessor <|.. PayPalPaymentProcessor
+    OrderRepository <|.. MySQLOrderRepository
+    OrderRepository <|.. InMemoryOrderRepository
+    Notifier <|.. EmailNotifier
+    Notifier <|.. SmsNotifier
+    RestockOrder *-- OrderItem
