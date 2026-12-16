@@ -13,6 +13,11 @@ from inventory.repositories import MySQLOrderRepository
 from inventory.services import OrderService
 from inventory.validation import NonEmptyOrderValidator
 
+# --- Task 3: new modules, connected without changing existing classes ---
+from inventory.discounts.corporate import CorporateContractDiscount
+from inventory.notifications.sms import SmsNotifier
+from inventory.payments.paypal import PayPalPaymentProcessor
+
 
 def make_items():
     return [
@@ -33,6 +38,25 @@ def base_configuration() -> OrderService:
     )
 
 
+def extended_configuration() -> OrderService:
+    """Task 3: Corporate contract, PayPal and SMS are plugged in here only."""
+    return OrderService(
+        validator=NonEmptyOrderValidator(),
+        discount_strategies=[
+            VipContractDiscount(),
+            StandardContractDiscount(),
+            CorporateContractDiscount(),        # new
+        ],
+        payment_processors=[
+            CreditCardPaymentProcessor(),
+            CryptoPaymentProcessor(),
+            PayPalPaymentProcessor(),           # new
+        ],
+        repository=MySQLOrderRepository("mysql://warehouse_db"),
+        notifier=SmsNotifier(gateway="TurboSMS"),  # new (instead of Email)
+    )
+
+
 def main():
     print("=== Base configuration (behaviour of the legacy class) ===")
     service = base_configuration()
@@ -43,6 +67,20 @@ def main():
     std_order = RestockOrder("R-1002", "PackPro LLC", "Standard", make_items(),
                              manager_email="manager@warehouse.ua")
     service.process_order(std_order, "Crypto")
+
+    print()
+    print("=== Extended configuration (Task 3: Corporate + PayPal + SMS) ===")
+    service = extended_configuration()
+    corp_order = RestockOrder("R-2001", "MegaSupply Corp", "Corporate", make_items(),
+                              manager_phone="+380501234567")
+    service.process_order(corp_order, "PayPal")
+
+    print()
+    print("=== Error handling ===")
+    try:
+        service.process_order(RestockOrder("R-2002", "Empty Ltd", "VIP"), "PayPal")
+    except ValueError as error:
+        print(f"Rejected: {error}")
 
 
 if __name__ == "__main__":
